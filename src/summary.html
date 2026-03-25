@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Summary | Pollen Burst Japan 2024</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  >
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Noto+Sans+JP:wght@400;500;700&display=swap");
+
+    :root {
+      --cyan: #7bf6ff;
+      --lime: #d9ff4a;
+      --amber: #ffcf47;
+      --danger: #ff426d;
+      --text: #f2fbff;
+      --muted: rgba(198, 228, 239, 0.72);
+      --border: rgba(123, 246, 255, 0.24);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+      color: var(--text);
+      font-family: "Noto Sans JP", sans-serif;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background:
+        radial-gradient(circle at 50% 8%, rgba(123, 246, 255, 0.18), transparent 30%),
+        radial-gradient(circle at 80% 24%, rgba(255, 207, 71, 0.12), transparent 28%),
+        radial-gradient(circle at 18% 88%, rgba(255, 66, 109, 0.12), transparent 28%),
+        linear-gradient(-45deg, #000000, #03121a, #1d0c08, #000000);
+      background-size: 240% 240%;
+      animation: gradientMove 8s ease infinite;
+    }
+
+    .frame {
+      position: relative;
+      width: min(100vw, 56.25vh);
+      height: min(100vh, 177.78vw);
+      padding: 28px 20px 22px;
+      overflow: hidden;
+    }
+
+    .frame::before,
+    .frame::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .frame::before {
+      background:
+        repeating-linear-gradient(transparent 0 34px, rgba(123, 246, 255, 0.028) 34px 35px),
+        repeating-linear-gradient(90deg, transparent 0 34px, rgba(123, 246, 255, 0.022) 34px 35px);
+      mix-blend-mode: screen;
+    }
+
+    .frame::after {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 16%, transparent 84%, rgba(255, 255, 255, 0.05));
+    }
+
+    .eyebrow,
+    .visual-shell,
+    .description,
+    .prompt-header,
+    .source {
+      opacity: 0;
+    }
+
+    .eyebrow {
+      font-family: "Orbitron", sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.34em;
+      color: var(--muted);
+      text-transform: uppercase;
+      animation: fadeIn 0.45s ease 0.2s forwards;
+    }
+
+    .title {
+      margin-top: 8px;
+      font-family: "Orbitron", sans-serif;
+      font-size: 30px;
+      line-height: 1.02;
+      text-transform: uppercase;
+      text-shadow:
+        0 0 14px rgba(123, 246, 255, 0.88),
+        0 0 34px rgba(123, 246, 255, 0.28),
+        0 0 60px rgba(255, 207, 71, 0.16);
+    }
+
+    .subtitle {
+      margin-top: 8px;
+      font-size: 14px;
+      letter-spacing: 0.16em;
+      color: rgba(242, 251, 255, 0.82);
+    }
+
+    .visual-shell {
+      position: relative;
+      margin-top: 22px;
+      width: 100%;
+      height: 220px;
+      border-radius: 22px;
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(5, 16, 24, 0.82), rgba(2, 7, 13, 0.94));
+      box-shadow:
+        0 0 24px rgba(123, 246, 255, 0.16),
+        inset 0 0 24px rgba(123, 246, 255, 0.06);
+      overflow: hidden;
+      isolation: isolate;
+      animation: fadeUp 0.6s ease 1s forwards;
+    }
+
+    .visual-shell::before {
+      content: "";
+      position: absolute;
+      inset: auto -12% 26%;
+      height: 94px;
+      background: radial-gradient(circle, rgba(255, 66, 109, 0.3), transparent 60%);
+      filter: blur(30px);
+      z-index: 1;
+      animation: breath 4s ease-in-out infinite;
+    }
+
+    .visual-shell::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, transparent, rgba(123, 246, 255, 0.07) 52%, transparent);
+      z-index: 2;
+      animation: sweep 3.8s linear infinite;
+    }
+
+    .map-preview,
+    svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .map-preview {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      background: #02060a;
+    }
+
+    .map-preview .leaflet-container {
+      width: 100%;
+      height: 100%;
+      background: #02060a;
+      font-family: "Noto Sans JP", sans-serif;
+    }
+
+    .map-preview .leaflet-tile-pane {
+      filter: saturate(0.84) brightness(0.66) contrast(1.08);
+    }
+
+    .map-preview .leaflet-control-container {
+      display: none;
+    }
+
+    .overlay-diagram {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      display: block;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    .coast {
+      fill: rgba(4, 11, 18, 0.18);
+      stroke: rgba(123, 246, 255, 0.26);
+      stroke-width: 2;
+      filter: drop-shadow(0 0 10px rgba(123, 246, 255, 0.3));
+    }
+
+    .flow {
+      fill: none;
+      stroke-linecap: round;
+      stroke-width: 5;
+      filter: drop-shadow(0 0 8px currentColor);
+      animation: flowPulse 2.8s ease-in-out infinite;
+    }
+
+    .flow.a { stroke: #d9ff4a; color: #d9ff4a; }
+    .flow.b { stroke: #ffcf47; color: #ffcf47; animation-delay: 0.35s; }
+    .flow.c { stroke: #ff426d; color: #ff426d; animation-delay: 0.7s; }
+
+    .city {
+      fill: #fffdf1;
+      filter: drop-shadow(0 0 8px rgba(255, 207, 71, 0.65));
+      animation: cityPulse 1.8s ease-in-out infinite;
+    }
+
+    .particle {
+      fill: #f9ff78;
+      filter: drop-shadow(0 0 6px rgba(249, 255, 120, 0.75));
+      animation: float 4.2s linear infinite;
+    }
+
+    .particle.alt {
+      fill: #7bf6ff;
+      filter: drop-shadow(0 0 6px rgba(123, 246, 255, 0.75));
+      animation-duration: 5.4s;
+    }
+
+    .particle.micro {
+      opacity: 0.82;
+      filter: drop-shadow(0 0 4px rgba(249, 255, 120, 0.65));
+      animation: floatMicro 5.2s linear infinite;
+    }
+
+    .particle.warm {
+      fill: #ffdf72;
+      filter: drop-shadow(0 0 5px rgba(255, 223, 114, 0.72));
+    }
+
+    .description {
+      margin-top: 18px;
+      font-size: 15px;
+      line-height: 1.6;
+      color: rgba(242, 251, 255, 0.9);
+      animation: fadeUp 0.55s ease 1.25s forwards;
+    }
+
+    .prompt-box {
+      margin-top: 18px;
+      padding: 16px 16px 14px;
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(5, 15, 22, 0.88), rgba(2, 7, 13, 0.96));
+      box-shadow: inset 0 0 16px rgba(123, 246, 255, 0.06);
+    }
+
+    .prompt-header {
+      font-family: "Orbitron", sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.34em;
+      color: rgba(123, 246, 255, 0.9);
+      text-transform: uppercase;
+      animation: fadeIn 0.4s ease 2s forwards;
+    }
+
+    .prompt-item {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: 14px;
+      min-height: 22px;
+    }
+
+    .bullet {
+      color: var(--danger);
+      text-shadow: 0 0 8px rgba(255, 66, 109, 0.8);
+    }
+
+    .prompt-text {
+      overflow: hidden;
+      white-space: nowrap;
+      width: 0;
+      border-right: 2px solid var(--cyan);
+    }
+
+    .prompt-item:nth-child(2) .prompt-text {
+      animation: typing 0.8s steps(32, end) 3s forwards, caret 0.45s step-end 3s 4;
+    }
+
+    .prompt-item:nth-child(3) .prompt-text {
+      animation: typing 0.8s steps(32, end) 4s forwards, caret 0.45s step-end 4s 4;
+    }
+
+    .prompt-item:nth-child(4) .prompt-text {
+      animation: typing 0.8s steps(32, end) 5s forwards, caret 0.45s step-end 5s 4;
+    }
+
+    .source {
+      margin-top: 14px;
+      font-size: 10px;
+      line-height: 1.5;
+      color: rgba(178, 191, 204, 0.62);
+      animation: fadeUp 0.4s ease 5s forwards;
+    }
+
+    @keyframes gradientMove {
+      0%, 100% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+    }
+
+    @keyframes fadeIn {
+      to { opacity: 1; }
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(18px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes sweep {
+      from { transform: translateY(-100%); }
+      to { transform: translateY(100%); }
+    }
+
+    @keyframes flowPulse {
+      0%, 100% { opacity: 0.42; }
+      50% { opacity: 1; }
+    }
+
+    @keyframes cityPulse {
+      0%, 100% { transform: scale(0.95); opacity: 0.85; }
+      50% { transform: scale(1.1); opacity: 1; }
+    }
+
+    @keyframes breath {
+      0%, 100% { transform: translateX(-4%) scale(0.96); }
+      50% { transform: translateX(4%) scale(1.06); }
+    }
+
+    @keyframes float {
+      0% { transform: translate(0, 18px); opacity: 0; }
+      12% { opacity: 1; }
+      100% { transform: translate(76px, -42px); opacity: 0; }
+    }
+
+    @keyframes floatMicro {
+      0% { transform: translate(-8px, 14px); opacity: 0; }
+      10% { opacity: 0.92; }
+      100% { transform: translate(88px, -28px); opacity: 0; }
+    }
+
+    @keyframes typing {
+      from { width: 0; }
+      to { width: 100%; }
+    }
+
+    @keyframes caret {
+      50% { border-color: transparent; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <div class="eyebrow">Project Summary</div>
+    <h1 class="title">花粉の大爆発 2024</h1>
+    <p class="subtitle">POLLEN BURST JAPAN / FEBRUARY TO MAY</p>
+
+    <div class="visual-shell">
+      <div id="summary-map" class="map-preview" aria-hidden="true"></div>
+      <svg class="overlay-diagram" viewBox="0 0 360 220" aria-hidden="true">
+        <path class="flow a" d="M44 178 Q92 150 131 135 T205 94 T294 45" />
+        <path class="flow b" d="M66 164 Q121 128 180 104 T245 78 T314 34" />
+        <path class="flow c" d="M92 149 Q150 138 207 146 T279 160" />
+
+        <circle class="particle warm" cx="50" cy="181" r="2.3" style="animation-delay:0s" />
+        <circle class="particle" cx="76" cy="166" r="1.9" style="animation-delay:0.4s" />
+        <circle class="particle warm" cx="108" cy="148" r="1.8" style="animation-delay:0.8s" />
+        <circle class="particle" cx="139" cy="132" r="2.1" style="animation-delay:1.2s" />
+        <circle class="particle warm" cx="172" cy="114" r="1.8" style="animation-delay:1.6s" />
+        <circle class="particle" cx="205" cy="95" r="2.4" style="animation-delay:2s" />
+        <circle class="particle warm" cx="240" cy="75" r="1.8" style="animation-delay:2.4s" />
+        <circle class="particle" cx="275" cy="52" r="2.1" style="animation-delay:2.8s" />
+        <circle class="particle warm" cx="225" cy="151" r="1.7" style="animation-delay:3.1s" />
+
+        <circle class="particle" cx="66" cy="176" r="1.7" style="animation-delay:0.2s" />
+        <circle class="particle warm" cx="92" cy="160" r="1.6" style="animation-delay:0.55s" />
+        <circle class="particle" cx="121" cy="144" r="1.5" style="animation-delay:0.95s" />
+        <circle class="particle warm" cx="152" cy="128" r="1.8" style="animation-delay:1.35s" />
+        <circle class="particle" cx="184" cy="112" r="1.6" style="animation-delay:1.75s" />
+        <circle class="particle warm" cx="214" cy="96" r="1.5" style="animation-delay:2.15s" />
+        <circle class="particle" cx="246" cy="77" r="1.7" style="animation-delay:2.55s" />
+        <circle class="particle warm" cx="278" cy="58" r="1.6" style="animation-delay:2.95s" />
+        <circle class="particle" cx="146" cy="152" r="1.4" style="animation-delay:3.25s" />
+        <circle class="particle warm" cx="186" cy="154" r="1.55" style="animation-delay:3.55s" />
+        <circle class="particle" cx="228" cy="158" r="1.45" style="animation-delay:3.85s" />
+        <circle class="particle warm" cx="258" cy="164" r="1.6" style="animation-delay:4.15s" />
+
+        <circle class="particle micro" cx="58" cy="176" r="1.2" style="animation-delay:0.1s" />
+        <circle class="particle micro warm" cx="68" cy="170" r="1.4" style="animation-delay:0.35s" />
+        <circle class="particle micro" cx="84" cy="162" r="1.1" style="animation-delay:0.6s" />
+        <circle class="particle micro" cx="96" cy="154" r="1" style="animation-delay:0.9s" />
+        <circle class="particle micro warm" cx="108" cy="147" r="1.3" style="animation-delay:1.15s" />
+        <circle class="particle micro" cx="118" cy="141" r="1.05" style="animation-delay:1.35s" />
+        <circle class="particle micro" cx="132" cy="134" r="1.2" style="animation-delay:1.55s" />
+        <circle class="particle micro warm" cx="144" cy="127" r="1.35" style="animation-delay:1.8s" />
+        <circle class="particle micro" cx="156" cy="121" r="1.05" style="animation-delay:2.05s" />
+        <circle class="particle micro" cx="168" cy="114" r="1.1" style="animation-delay:2.25s" />
+        <circle class="particle micro warm" cx="181" cy="106" r="1.45" style="animation-delay:2.5s" />
+        <circle class="particle micro" cx="194" cy="99" r="1.15" style="animation-delay:2.75s" />
+        <circle class="particle micro" cx="208" cy="92" r="1.2" style="animation-delay:3s" />
+        <circle class="particle micro warm" cx="222" cy="85" r="1.35" style="animation-delay:3.25s" />
+        <circle class="particle micro" cx="236" cy="77" r="1.1" style="animation-delay:3.5s" />
+        <circle class="particle micro" cx="250" cy="69" r="1.15" style="animation-delay:3.75s" />
+        <circle class="particle micro warm" cx="264" cy="61" r="1.35" style="animation-delay:4s" />
+        <circle class="particle micro" cx="280" cy="51" r="1.2" style="animation-delay:4.25s" />
+        <circle class="particle micro" cx="114" cy="149" r="0.95" style="animation-delay:0.7s" />
+        <circle class="particle micro warm" cx="146" cy="145" r="1.1" style="animation-delay:1.9s" />
+        <circle class="particle micro" cx="178" cy="147" r="0.9" style="animation-delay:2.7s" />
+        <circle class="particle micro" cx="210" cy="150" r="1.05" style="animation-delay:3.4s" />
+        <circle class="particle micro warm" cx="242" cy="154" r="1.15" style="animation-delay:4.1s" />
+
+        <circle class="particle warm" cx="42" cy="191" r="1.8" style="animation-delay:0.15s" />
+        <circle class="particle" cx="58" cy="184" r="1.5" style="animation-delay:0.32s" />
+        <circle class="particle warm" cx="74" cy="177" r="1.4" style="animation-delay:0.48s" />
+        <circle class="particle" cx="90" cy="170" r="1.35" style="animation-delay:0.66s" />
+        <circle class="particle warm" cx="108" cy="162" r="1.45" style="animation-delay:0.84s" />
+        <circle class="particle" cx="126" cy="153" r="1.35" style="animation-delay:1.02s" />
+        <circle class="particle warm" cx="144" cy="145" r="1.55" style="animation-delay:1.18s" />
+        <circle class="particle" cx="164" cy="134" r="1.4" style="animation-delay:1.36s" />
+        <circle class="particle warm" cx="184" cy="123" r="1.45" style="animation-delay:1.54s" />
+        <circle class="particle" cx="202" cy="112" r="1.3" style="animation-delay:1.72s" />
+        <circle class="particle warm" cx="220" cy="101" r="1.4" style="animation-delay:1.9s" />
+        <circle class="particle" cx="238" cy="90" r="1.32" style="animation-delay:2.08s" />
+        <circle class="particle warm" cx="256" cy="77" r="1.48" style="animation-delay:2.26s" />
+        <circle class="particle" cx="276" cy="64" r="1.35" style="animation-delay:2.44s" />
+        <circle class="particle warm" cx="296" cy="50" r="1.5" style="animation-delay:2.62s" />
+
+        <circle class="particle micro" cx="48" cy="188" r="0.95" style="animation-delay:0.22s" />
+        <circle class="particle micro" cx="64" cy="181" r="0.9" style="animation-delay:0.42s" />
+        <circle class="particle micro warm" cx="80" cy="174" r="1.05" style="animation-delay:0.62s" />
+        <circle class="particle micro" cx="98" cy="165" r="0.88" style="animation-delay:0.82s" />
+        <circle class="particle micro" cx="116" cy="156" r="0.96" style="animation-delay:1.02s" />
+        <circle class="particle micro warm" cx="134" cy="147" r="1.08" style="animation-delay:1.22s" />
+        <circle class="particle micro" cx="152" cy="138" r="0.92" style="animation-delay:1.42s" />
+        <circle class="particle micro" cx="170" cy="128" r="0.96" style="animation-delay:1.62s" />
+        <circle class="particle micro warm" cx="188" cy="118" r="1.02" style="animation-delay:1.82s" />
+        <circle class="particle micro" cx="206" cy="108" r="0.9" style="animation-delay:2.02s" />
+        <circle class="particle micro" cx="224" cy="97" r="0.96" style="animation-delay:2.22s" />
+        <circle class="particle micro warm" cx="242" cy="86" r="1.05" style="animation-delay:2.42s" />
+        <circle class="particle micro" cx="260" cy="74" r="0.92" style="animation-delay:2.62s" />
+        <circle class="particle micro" cx="278" cy="62" r="0.96" style="animation-delay:2.82s" />
+        <circle class="particle micro warm" cx="296" cy="48" r="1.04" style="animation-delay:3.02s" />
+
+        <circle class="particle micro" cx="72" cy="191" r="0.92" style="animation-delay:0.52s" />
+        <circle class="particle micro warm" cx="94" cy="183" r="1.02" style="animation-delay:0.88s" />
+        <circle class="particle micro" cx="118" cy="176" r="0.95" style="animation-delay:1.24s" />
+        <circle class="particle micro" cx="144" cy="169" r="0.9" style="animation-delay:1.6s" />
+        <circle class="particle micro warm" cx="171" cy="164" r="1.06" style="animation-delay:1.96s" />
+        <circle class="particle micro" cx="198" cy="160" r="0.96" style="animation-delay:2.32s" />
+        <circle class="particle micro" cx="224" cy="159" r="0.9" style="animation-delay:2.68s" />
+        <circle class="particle micro warm" cx="252" cy="162" r="1.04" style="animation-delay:3.04s" />
+        <circle class="particle micro" cx="278" cy="168" r="0.95" style="animation-delay:3.4s" />
+
+        <circle class="particle micro warm" cx="102" cy="136" r="0.98" style="animation-delay:0.94s" />
+        <circle class="particle micro" cx="126" cy="126" r="0.9" style="animation-delay:1.28s" />
+        <circle class="particle micro warm" cx="150" cy="116" r="1.02" style="animation-delay:1.62s" />
+        <circle class="particle micro" cx="176" cy="104" r="0.92" style="animation-delay:1.96s" />
+        <circle class="particle micro warm" cx="202" cy="92" r="1.04" style="animation-delay:2.3s" />
+        <circle class="particle micro" cx="228" cy="80" r="0.94" style="animation-delay:2.64s" />
+        <circle class="particle micro warm" cx="254" cy="66" r="1.02" style="animation-delay:2.98s" />
+
+        <circle class="particle micro" cx="38" cy="196" r="0.82" style="animation-delay:0.08s" />
+        <circle class="particle micro warm" cx="52" cy="191" r="0.92" style="animation-delay:0.18s" />
+        <circle class="particle micro" cx="66" cy="186" r="0.84" style="animation-delay:0.28s" />
+        <circle class="particle micro" cx="82" cy="180" r="0.86" style="animation-delay:0.38s" />
+        <circle class="particle micro warm" cx="98" cy="174" r="0.96" style="animation-delay:0.48s" />
+        <circle class="particle micro" cx="114" cy="167" r="0.86" style="animation-delay:0.58s" />
+        <circle class="particle micro" cx="130" cy="160" r="0.88" style="animation-delay:0.68s" />
+        <circle class="particle micro warm" cx="146" cy="152" r="0.98" style="animation-delay:0.78s" />
+        <circle class="particle micro" cx="162" cy="144" r="0.88" style="animation-delay:0.88s" />
+        <circle class="particle micro" cx="178" cy="136" r="0.9" style="animation-delay:0.98s" />
+        <circle class="particle micro warm" cx="194" cy="128" r="1" style="animation-delay:1.08s" />
+        <circle class="particle micro" cx="210" cy="119" r="0.88" style="animation-delay:1.18s" />
+        <circle class="particle micro" cx="226" cy="110" r="0.9" style="animation-delay:1.28s" />
+        <circle class="particle micro warm" cx="242" cy="100" r="1" style="animation-delay:1.38s" />
+        <circle class="particle micro" cx="258" cy="89" r="0.88" style="animation-delay:1.48s" />
+        <circle class="particle micro" cx="274" cy="78" r="0.9" style="animation-delay:1.58s" />
+        <circle class="particle micro warm" cx="290" cy="66" r="0.98" style="animation-delay:1.68s" />
+        <circle class="particle micro" cx="306" cy="54" r="0.88" style="animation-delay:1.78s" />
+
+        <circle class="particle micro warm" cx="56" cy="194" r="0.9" style="animation-delay:2.06s" />
+        <circle class="particle micro" cx="72" cy="187" r="0.82" style="animation-delay:2.18s" />
+        <circle class="particle micro" cx="88" cy="181" r="0.84" style="animation-delay:2.3s" />
+        <circle class="particle micro warm" cx="106" cy="175" r="0.94" style="animation-delay:2.42s" />
+        <circle class="particle micro" cx="124" cy="168" r="0.84" style="animation-delay:2.54s" />
+        <circle class="particle micro" cx="142" cy="161" r="0.86" style="animation-delay:2.66s" />
+        <circle class="particle micro warm" cx="160" cy="154" r="0.96" style="animation-delay:2.78s" />
+        <circle class="particle micro" cx="178" cy="148" r="0.84" style="animation-delay:2.9s" />
+        <circle class="particle micro" cx="196" cy="142" r="0.86" style="animation-delay:3.02s" />
+        <circle class="particle micro warm" cx="214" cy="137" r="0.96" style="animation-delay:3.14s" />
+        <circle class="particle micro" cx="232" cy="132" r="0.84" style="animation-delay:3.26s" />
+        <circle class="particle micro" cx="250" cy="128" r="0.86" style="animation-delay:3.38s" />
+        <circle class="particle micro warm" cx="268" cy="126" r="0.94" style="animation-delay:3.5s" />
+        <circle class="particle micro" cx="286" cy="125" r="0.84" style="animation-delay:3.62s" />
+
+        <circle class="particle micro" cx="86" cy="140" r="0.84" style="animation-delay:1.12s" />
+        <circle class="particle micro warm" cx="104" cy="130" r="0.94" style="animation-delay:1.32s" />
+        <circle class="particle micro" cx="122" cy="120" r="0.84" style="animation-delay:1.52s" />
+        <circle class="particle micro" cx="140" cy="110" r="0.86" style="animation-delay:1.72s" />
+        <circle class="particle micro warm" cx="158" cy="100" r="0.96" style="animation-delay:1.92s" />
+        <circle class="particle micro" cx="176" cy="90" r="0.84" style="animation-delay:2.12s" />
+        <circle class="particle micro" cx="194" cy="80" r="0.86" style="animation-delay:2.32s" />
+        <circle class="particle micro warm" cx="212" cy="70" r="0.96" style="animation-delay:2.52s" />
+        <circle class="particle micro" cx="230" cy="60" r="0.84" style="animation-delay:2.72s" />
+        <circle class="particle micro" cx="248" cy="50" r="0.86" style="animation-delay:2.92s" />
+        <circle class="particle micro warm" cx="266" cy="40" r="0.96" style="animation-delay:3.12s" />
+      </svg>
+    </div>
+
+    <p class="description">
+      花粉シーズンの流れを、日本地図とネオン粒子で一気に可視化。
+      南西から始まるピークが都市圏を通って北へ抜けていきます。
+    </p>
+
+    <div class="prompt-box">
+      <div class="prompt-header">プロンプト(要約)</div>
+      <div class="prompt-item"><span class="bullet">●</span><span class="prompt-text">過去実績ベースの花粉シーズンを内包データで再現</span></div>
+      <div class="prompt-item"><span class="bullet">●</span><span class="prompt-text">粒子密度とズームで飛散ピークを強調</span></div>
+      <div class="prompt-item"><span class="bullet">●</span><span class="prompt-text">黄色い粒子が日本列島を流れ抜ける映像にする</span></div>
+      <div class="source">Data: 環境省 花粉観測システム「はなこさん」公開情報・過去飛散結果の季節傾向</div>
+    </div>
+  </div>
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script>
+    const summaryMap = L.map("summary-map", {
+      zoomControl: false,
+      attributionControl: false,
+      dragging: false,
+      scrollWheelZoom: false,
+      doubleClickZoom: false,
+      boxZoom: false,
+      keyboard: false,
+      tap: false,
+      touchZoom: false,
+      preferCanvas: true,
+    }).setView([37.2, 138.7], 4.8);
+
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+      subdomains: "abcd",
+      maxZoom: 18,
+      minZoom: 4,
+    }).addTo(summaryMap);
+  </script>
+</body>
+</html>
